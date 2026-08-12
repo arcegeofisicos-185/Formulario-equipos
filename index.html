@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Formulario de prueba de equipos — Campo geofísico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F1ECDA;
+    --paper-dark:#E7DFC5;
+    --ink:#242A20;
+    --ink-soft:#5B6152;
+    --line:#CFC29E;
+    --signal:#C1592A;
+    --signal-dark:#9C4820;
+    --geo:#2F6E5C;
+    --geo-light:#DCEAE3;
+    --alert:#9C3B2C;
+    --alert-light:#F2DCD5;
+    --white:#FBF9F1;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    position:relative;
+    overflow-x:hidden;
+  }
+  /* topographic contour background */
+  .contours{
+    position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.35;
+  }
+  #app{position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column;}
+
+  header.top{
+    padding:22px 28px 14px;
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, var(--paper) 0%, rgba(241,236,218,.85) 100%);
+  }
+  .brand{
+    font-family:'Fraunces',serif; font-weight:600; font-size:15px; letter-spacing:.02em;
+    display:flex; align-items:center; gap:10px;
+  }
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--signal); box-shadow:0 0 0 3px var(--geo-light);}
+  .coord{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft); letter-spacing:.03em;
+  }
+
+  .progress-wrap{padding:0 28px; margin-top:10px;}
+  .progress-track{
+    height:6px; background:var(--paper-dark); border-radius:3px; overflow:hidden; position:relative; border:1px solid var(--line);
+  }
+  .progress-fill{
+    height:100%; background:var(--signal); width:0%; transition:width .35s ease;
+  }
+  .seismic{
+    margin-top:6px; height:20px; width:100%; overflow:hidden;
+  }
+  .seismic svg{display:block;}
+
+  main{
+    flex:1; display:flex; align-items:center; justify-content:center; padding:40px 24px 60px;
+  }
+  .card{
+    width:100%; max-width:640px;
+  }
+  .kicker{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--signal-dark);
+    text-transform:uppercase; letter-spacing:.12em; margin-bottom:10px; display:flex; gap:10px; align-items:center;
+  }
+  .kicker .station{
+    background:var(--geo-light); color:var(--geo); padding:2px 8px; border-radius:4px; font-weight:600;
+  }
+  h1.qtitle{
+    font-family:'Fraunces',serif; font-weight:600; font-size:clamp(22px,3.4vw,32px);
+    line-height:1.25; margin:0 0 6px;
+  }
+  .qhint{color:var(--ink-soft); font-size:14.5px; margin-bottom:26px; line-height:1.5;}
+
+  .field-row{margin-bottom:14px;}
+  label.flabel{display:block; font-size:12.5px; color:var(--ink-soft); margin-bottom:6px; font-family:'IBM Plex Mono',monospace; letter-spacing:.02em;}
+  input[type=text], input[type=date], input[type=number], select, textarea{
+    width:100%; padding:12px 14px; font-size:16px; font-family:'Inter',sans-serif;
+    border:1.5px solid var(--line); border-radius:8px; background:var(--white); color:var(--ink);
+    outline:none; transition:border-color .15s, box-shadow .15s;
+  }
+  textarea{resize:vertical; min-height:70px;}
+  input:focus, select:focus, textarea:focus{
+    border-color:var(--signal); box-shadow:0 0 0 3px rgba(193,89,42,.15);
+  }
+
+  .options{display:flex; flex-wrap:wrap; gap:10px;}
+  .opt-btn{
+    padding:12px 20px; border:1.5px solid var(--line); border-radius:8px; background:var(--white);
+    font-size:15px; font-weight:600; cursor:pointer; color:var(--ink); font-family:'Inter',sans-serif;
+    transition:all .12s;
+  }
+  .opt-btn:hover{border-color:var(--signal); }
+  .opt-btn.selected{
+    background:var(--ink); color:var(--white); border-color:var(--ink);
+  }
+  .opt-btn.selected.si{background:var(--geo); border-color:var(--geo);}
+  .opt-btn.selected.no{background:var(--alert); border-color:var(--alert);}
+  .opt-btn.selected.na{background:var(--ink-soft); border-color:var(--ink-soft);}
+
+  .group-block{
+    border:1.5px dashed var(--line); border-radius:10px; padding:16px 16px 6px; margin-bottom:14px; background:rgba(255,255,255,.35);
+  }
+  .group-block h4{
+    margin:0 0 12px; font-family:'IBM Plex Mono',monospace; font-size:12.5px; text-transform:uppercase;
+    letter-spacing:.08em; color:var(--geo);
+  }
+  .grid3{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px;}
+  .row-item{position:relative; border-top:1px solid var(--line); padding-top:12px; margin-top:12px;}
+  .row-item:first-child{border-top:none; padding-top:0; margin-top:0;}
+  .row-label{font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--ink-soft); margin-bottom:8px;}
+  .remove-row{
+    background:none; border:none; color:var(--alert); font-size:12.5px; cursor:pointer; font-family:'IBM Plex Mono',monospace;
+    text-decoration:underline; padding:0; margin-top:6px;
+  }
+  .add-row{
+    background:none; border:1.5px solid var(--geo); color:var(--geo); border-radius:7px; padding:9px 14px;
+    font-weight:600; font-size:13.5px; cursor:pointer; margin:6px 0 14px; font-family:'Inter',sans-serif;
+  }
+  .add-row:hover{background:var(--geo-light);}
+
+  .na-toggle{
+    display:flex; align-items:center; gap:8px; margin:4px 0 12px; font-size:14px; color:var(--ink-soft); cursor:pointer;
+    user-select:none;
+  }
+  .na-toggle input{width:16px;height:16px;}
+
+  nav.controls{
+    display:flex; justify-content:space-between; align-items:center; margin-top:30px; gap:12px;
+  }
+  .btn{
+    padding:13px 26px; border-radius:8px; font-weight:700; font-size:15px; cursor:pointer; border:none;
+    font-family:'Inter',sans-serif; transition:transform .08s, background .15s;
+  }
+  .btn:active{transform:scale(.97);}
+  .btn-primary{background:var(--ink); color:var(--white);}
+  .btn-primary:hover{background:var(--signal-dark);}
+  .btn-ghost{background:none; color:var(--ink-soft); border:1.5px solid var(--line);}
+  .btn-ghost:hover{border-color:var(--ink-soft);}
+  .btn:disabled{opacity:.4; cursor:not-allowed;}
+  .req-note{font-size:12px; color:var(--alert); margin-top:8px; font-family:'IBM Plex Mono',monospace; display:none;}
+
+  /* welcome */
+  .welcome{text-align:left;}
+  .welcome .method-tags{display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 26px;}
+  .method-tags span{
+    font-family:'IBM Plex Mono',monospace; font-size:11.5px; background:var(--paper-dark); border:1px solid var(--line);
+    padding:4px 9px; border-radius:5px; color:var(--ink-soft);
+  }
+
+  /* report */
+  .report{
+    max-width:760px; margin:0 auto; background:var(--white); border:1.5px solid var(--line); border-radius:14px;
+    padding:38px 40px; box-shadow:0 8px 30px rgba(36,42,32,.08);
+  }
+  .report h2{font-family:'Fraunces',serif; font-size:26px; margin:0 0 4px;}
+  .report .rep-sub{color:var(--ink-soft); font-family:'IBM Plex Mono',monospace; font-size:12.5px; margin-bottom:26px;}
+  .rep-section{margin-bottom:22px;}
+  .rep-section h3{
+    font-family:'IBM Plex Mono',monospace; font-size:12.5px; text-transform:uppercase; letter-spacing:.09em;
+    color:var(--geo); border-bottom:1px solid var(--line); padding-bottom:6px; margin-bottom:10px;
+  }
+  .rep-item{display:flex; justify-content:space-between; gap:16px; padding:6px 0; font-size:14.5px; border-bottom:1px dotted var(--paper-dark);}
+  .rep-item .rk{color:var(--ink-soft); max-width:60%;}
+  .rep-item .rv{font-weight:600; text-align:right;}
+  .rv.si{color:var(--geo);} .rv.no{color:var(--alert);}
+  .rep-actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:30px;}
+  .badge-status{
+    display:inline-block; padding:3px 10px; border-radius:20px; font-size:11.5px; font-weight:700;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .badge-ok{background:var(--geo-light); color:var(--geo);}
+  .badge-warn{background:var(--alert-light); color:var(--alert);}
+
+  @media print{
+    header.top, .progress-wrap, .rep-actions, .contours{display:none !important;}
+    body{background:white;}
+    main{padding:0;}
+    .report{box-shadow:none; border:none; padding:0;}
+  }
+  @media (max-width:560px){
+    .card{max-width:100%;}
+    header.top{padding:16px;}
+    main{padding:24px 16px 40px;}
+    .report{padding:26px 18px;}
+  }
+</style>
+</head>
+<body>
+<svg class="contours" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice">
+  <g fill="none" stroke="#2F6E5C" stroke-width="1">
+    <path d="M-20,80 C150,20 300,140 450,60 C600,-10 720,90 830,40" opacity=".18"/>
+    <path d="M-20,160 C160,110 310,220 460,140 C610,70 740,170 830,120" opacity=".15"/>
+    <path d="M-20,240 C170,200 320,300 470,220 C620,150 750,250 830,200" opacity=".12"/>
+    <path d="M-20,320 C180,290 330,380 480,300 C630,230 760,330 830,280" opacity=".1"/>
+    <path d="M-20,400 C190,380 340,460 490,380 C640,310 770,410 830,360" opacity=".08"/>
+    <path d="M-20,480 C200,470 350,540 500,460 C650,390 780,490 830,440" opacity=".06"/>
+  </g>
+</svg>
+
+<div id="app"></div>
+
+<iframe name="sheet_target" id="sheet_target" style="display:none"></iframe>
+<form id="sheet_form" method="POST" target="sheet_target" style="display:none"></form>
+
+<script>
+/* ===================== CONFIGURACIÓN GOOGLE SHEETS =====================
+   1. Sigue la guía "Conectar a Google Sheets" para crear el Apps Script.
+   2. Pega aquí la URL que te da el paso "Implementar como aplicación web".
+   3. Si la dejas vacía, el formulario funciona igual pero solo con
+      reporte local (imprimir / descargar / copiar). */
+const SHEET_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx9_jB_aZKYzfACsaqqE6H04YtIWYtmkMbMmXJD8eocyBJZMWtL9g-orWnv8VqRaast/exec"; // <-- pega aquí tu URL de Apps Script
+
+/* ===================== DATA MODEL ===================== */
+const YESNO = ['SI','NO'];
+const YESNONA = ['SI','NO','N/A'];
+const METHODS = ['IP/Resistividad','Magnetometría','Gravimetría','Sísmico (Refracción/MASW)','TDEM/BHEM','WalkTEM','Radiometría','AGDAS','MT/AMT','Otro / No especificado'];
+
+const isMethod = (m) => (a) => a.q3 === m;
+const TRANSMISOR_METHODS = ['IP/Resistividad','AGDAS'];
+const usaTransmisorMethods = (a) => TRANSMISOR_METHODS.includes(a.q3);
+const transmisorActivo = (a) => a.q10 === 'SI';
+const transmisorActivoEnMetodo = (a) => usaTransmisorMethods(a) && transmisorActivo(a);
+
+const EQUIP_FIELDS = [{key:'marca',label:'Marca'},{key:'modelo',label:'Modelo'},{key:'codigo',label:'Código'}];
+
+const QUESTIONS = [
+  {id:'q0', section:'General', title:'Nombre del proyecto', type:'text', required:true},
+  {id:'q1', section:'General', title:'Fecha', type:'text', inputType:'date', required:true},
+  {id:'q2', section:'General', title:'Nombre del jefe de brigada o responsable', type:'text', required:true},
+  {id:'q3', section:'General', title:'Método geofísico', hint:'Esto determina qué preguntas verás a continuación.', type:'select', options:METHODS, required:true},
+
+  {id:'q4', section:'Equipo general', title:'Marca y modelo de la(s) laptop(s)', hint:'Agrega una fila por cada laptop.', type:'fields', fieldsDef:EQUIP_FIELDS, repeatable:true, na:false, addLabel:'Agregar otra laptop'},
+  {id:'q5', section:'Equipo general', title:'Marca y modelo de los GPS de mano', hint:'Agrega una fila por cada GPS.', type:'fields', fieldsDef:EQUIP_FIELDS, repeatable:true, na:false, addLabel:'Agregar otro GPS'},
+  {id:'q6', section:'Equipo general', title:'¿Validó que cables de datos y cargadores funcionan y están en buen estado?', type:'radio', options:YESNO, required:true},
+  {id:'q7', section:'Equipo general', title:'¿Validó que los radios de comunicación funcionan y están en buen estado?', type:'radio', options:YESNO, required:true},
+  {id:'q8', section:'Equipo general', title:'¿Validó que los detectores de tormenta funcionan y están en buen estado?', type:'radio', options:YESNONA, required:true},
+  {id:'q9', section:'Equipo general', title:'¿Validó que los anemómetros funcionan y están en buen estado?', type:'radio', options:YESNONA, required:true},
+
+  {id:'q10', section:'Transmisor de corriente', title:'¿Utiliza transmisor de corriente?', type:'radio', options:YESNO, required:true, condition:usaTransmisorMethods},
+  {id:'q11', section:'Transmisor de corriente', title:'Marca y modelo de(los) transmisor(es) de corriente', hint:'Agrega el equipo de back-up si lleva uno.', type:'fields', fieldsDef:EQUIP_FIELDS, repeatable:true, na:true, addLabel:'Agregar transmisor de back-up', condition:transmisorActivoEnMetodo},
+  {id:'q12', section:'Transmisor de corriente', title:'Generador eléctrico asociado', hint:'Agrega el generador de back-up si lleva uno.', type:'fields', fieldsDef:EQUIP_FIELDS, repeatable:true, na:true, addLabel:'Agregar generador de back-up', condition:transmisorActivoEnMetodo},
+  {id:'q13', section:'Transmisor de corriente', title:'¿Realizó la prueba del transmisor de corriente en el banco de pruebas?', type:'radio', options:YESNONA, required:true, condition:transmisorActivoEnMetodo},
+  {id:'q14', section:'Transmisor de corriente', title:'¿Validó que la configuración del transmisor sea la correcta (timing, duty cycle)?', type:'radio', options:YESNONA, required:true, condition:transmisorActivoEnMetodo},
+
+  // IP / Resistividad
+  {id:'q15', section:'IP/Resistividad', title:'Marca y modelo del receptor de IP', hint:'Agrega el receptor de back-up si lleva uno.', type:'fields', fieldsDef:EQUIP_FIELDS, repeatable:true, na:false, addLabel:'Agregar receptor de back-up', condition:isMethod('IP/Resistividad')},
+  {id:'q16', section:'IP/Resistividad', title:'¿Realizó la prueba de canales del receptor de IP?', type:'radio', options:YESNONA, required:true, condition:isMethod('IP/Resistividad')},
+  {id:'q17', section:'IP/Resistividad', title:'¿Validó que los electrodos estuviesen en buenas condiciones?', type:'radio', options:YESNONA, required:true, condition:isMethod('IP/Resistividad')},
+
+  // Magnetometría
+  {id:'q18', section:'Magnetometría', title:'Metodología de adquisición', type:'radio', options:['Terrestre','Aérea','N/A'], required:true, condition:isMethod('Magnetometría')},
+  {id:'q19', section:'Magnetometría', title:'Modelo del sensor', hint:'Indica ambos códigos si usas más de uno.', type:'dualFields', groups:[
+      {key:'base', name:'Base', fieldsDef:EQUIP_FIELDS, na:true},
+      {key:'movil', name:'Móvil', fieldsDef:EQUIP_FIELDS, na:true}
+    ], condition:isMethod('Magnetometría')},
+
+  // Gravimetría
+  {id:'q20', section:'Gravimetría', title:'Modelo y código del gravímetro', hint:'Indica ambos códigos si usas más de uno.', type:'fields', fieldsDef:EQUIP_FIELDS, repeatable:true, na:true, addLabel:'Agregar otro gravímetro', condition:isMethod('Gravimetría')},
+
+  // Sísmico
+  {id:'q21', section:'Sísmico (Refracción/MASW)', title:'Modelo y código del sismógrafo', hint:'Indica ambos códigos si usas más de uno.', type:'fields', fieldsDef:EQUIP_FIELDS, repeatable:true, na:true, addLabel:'Agregar otro sismógrafo', condition:isMethod('Sísmico (Refracción/MASW)')},
+  {id:'q22', section:'Sísmico (Refracción/MASW)', title:'¿Realizó la prueba de accesorios (cables, geófonos, trigger)?', type:'radio', options:YESNONA, required:true, condition:isMethod('Sísmico (Refracción/MASW)')},
+
+  // TDEM/BHEM
+  {id:'q23', section:'TDEM/BHEM', title:'Modelo y código del receptor', hint:'Indica ambos códigos si usas más de uno.', type:'fields', fieldsDef:EQUIP_FIELDS, repeatable:true, na:true, addLabel:'Agregar otro receptor', condition:isMethod('TDEM/BHEM')},
+  {id:'q24', section:'TDEM/BHEM', title:'Modelo y código del sensor/sonda', hint:'Indica ambos códigos si usas más de uno.', type:'fields', fieldsDef:EQUIP_FIELDS, repeatable:true, na:true, addLabel:'Agregar otro sensor/sonda', condition:isMethod('TDEM/BHEM')},
+
+  // WalkTEM
+  {id:'q25', section:'WalkTEM', title:'Modelo y código del transmisor/receptor', type:'dualFields', groups:[
+      {key:'transmisor', name:'Transmisor', fieldsDef:EQUIP_FIELDS, na:true},
+      {key:'receptor', name:'Receptor', fieldsDef:EQUIP_FIELDS, na:true}
+    ], condition:isMethod('WalkTEM')},
+
+  // Radiometría
+  {id:'q26', section:'Radiometría', title:'Modelo y código del radiómetro/espectrómetro', hint:'Indica ambos códigos si usas más de uno.', type:'fields', fieldsDef:EQUIP_FIELDS, repeatable:true, na:true, addLabel:'Agregar otro equipo', condition:isMethod('Radiometría')},
+
+  // AGDAS
+  {id:'q27', section:'AGDAS', title:'Receptores V-Fullwaver que está llevando', type:'fields', fieldsDef:[{key:'cod1',label:'Código 01 al 33'},{key:'cod2',label:'Código 34 al 66'}], repeatable:false, na:true, condition:isMethod('AGDAS')},
+  {id:'q28', section:'AGDAS', title:'Receptores I-Fullwaver que está llevando', type:'fields', fieldsDef:[{key:'codigos',label:'Código(s)'}], repeatable:false, na:true, condition:isMethod('AGDAS')},
+
+  // MT/AMT
+  {id:'q29', section:'MT/AMT', title:'Receptor(es) que está llevando', hint:'Agrega un receptor por cada uno que lleves (modelo y código).', type:'fields', fieldsDef:[{key:'modelo',label:'Modelo'},{key:'codigo',label:'Código'}], repeatable:true, na:true, addLabel:'Agregar otro receptor', condition:isMethod('MT/AMT')},
+  {id:'q33', section:'MT/AMT', title:'Antenas que está llevando', hint:'Indica cuántas antenas y el modelo.', type:'fields', fieldsDef:[{key:'cantidad',label:'Cantidad de antenas'},{key:'modelo',label:'Modelo'}], repeatable:false, na:true, condition:isMethod('MT/AMT')},
+
+  // Cierre
+  {id:'q30', section:'Cierre y validación', title:'¿Validó que cables, cargadores y demás accesorios del instrumento funcionan y están en óptimas condiciones?', type:'radioComment', options:YESNONA, required:true},
+  {id:'q31', section:'Cierre y validación', title:'¿Validó que la toma y descarga de datos desde el instrumento fue satisfactoria?', type:'radio', options:YESNONA, required:true},
+  {id:'q32', section:'Cierre y validación', title:'Confirmo que realicé todas las pruebas y validaciones correspondientes de cada instrumento antes de salir a campo, y que los instrumentos y accesorios están en óptimas condiciones.', type:'radio', options:YESNO, required:true},
+];
+
+/* ===================== STATE ===================== */
+let answers = {};
+let index = -1; // -1 = welcome screen, QUESTIONS.length = report screen
+
+function emptyFieldsValue(fieldsDef, na){
+  const row = {}; fieldsDef.forEach(f=>row[f.key]='');
+  return {na:false, rows:[row]};
+}
+function emptyDualValue(groups){
+  const g = {};
+  groups.forEach(gr=>{ const row={}; gr.fieldsDef.forEach(f=>row[f.key]=''); g[gr.key]={na:false, ...row}; });
+  return g;
+}
+QUESTIONS.forEach(q=>{
+  if(q.type==='fields') answers[q.id]=emptyFieldsValue(q.fieldsDef);
+  else if(q.type==='dualFields') answers[q.id]=emptyDualValue(q.groups);
+  else if(q.type==='radioComment') answers[q.id]={value:'', comment:''};
+  else answers[q.id]='';
+});
+
+function visibleQuestions(){
+  return QUESTIONS.filter(q=>!q.condition || q.condition(answers));
+}
+
+/* ===================== RENDER ===================== */
+const app = document.getElementById('app');
+
+function render(){
+  const vis = visibleQuestions();
+  if(index === -1){ renderWelcome(); return; }
+  if(index >= vis.length){ renderReport(vis); return; }
+  renderQuestion(vis[index], vis);
+}
+
+function renderWelcome(){
+  app.innerHTML = `
+    <header class="top">
+      <div class="brand"><span class="dot"></span> Prueba de equipos · Campo geofísico</div>
+      <div class="coord">EST. 00 / ${visibleQuestions().length}</div>
+    </header>
+    <main>
+      <div class="card welcome">
+        <div class="kicker"><span class="station">CHECKLIST</span> Antes de salir a campo</div>
+        <h1 class="qtitle">Formulario de prueba de equipos</h1>
+        <p class="qhint" style="max-width:520px;">Responde una pregunta a la vez. Al elegir el <strong>método geofísico</strong>, el formulario mostrará automáticamente solo las preguntas de equipo relevantes para ese método. Al final se genera un reporte que puedes imprimir, guardar o copiar.</p>
+        <div class="method-tags">${METHODS.slice(0,-1).map(m=>`<span>${m}</span>`).join('')}</div>
+        <nav class="controls" style="justify-content:flex-start;">
+          <button class="btn btn-primary" onclick="goNext()">Comenzar →</button>
+        </nav>
+      </div>
+    </main>`;
+}
+
+function fieldRowsHTML(q, na, rows){
+  return rows.map((row,i)=>`
+    <div class="row-item">
+      ${rows.length>1?`<div class="row-label">#${i+1}${row.__label?': '+row.__label:''}</div>`:''}
+      <div class="grid3">
+        ${q.fieldsDef.map(f=>`
+          <div>
+            <label class="flabel">${f.label}</label>
+            <input type="text" data-qid="${q.id}" data-row="${i}" data-key="${f.key}" value="${(row[f.key]||'').replace(/"/g,'&quot;')}" ${na?'disabled':''} placeholder="${f.label}">
+          </div>`).join('')}
+      </div>
+      ${(q.repeatable && rows.length>1) ? `<button class="remove-row" onclick="removeRow('${q.id}',${i})">Quitar esta fila</button>`:''}
+    </div>
+  `).join('');
+}
+
+function renderFieldsQuestion(q){
+  const val = answers[q.id];
+  return `
+    <div class="group-block">
+      ${q.na?`<label class="na-toggle"><input type="checkbox" ${val.na?'checked':''} onchange="toggleNA('${q.id}', this.checked)"> No aplica</label>`:''}
+      <div style="${val.na?'opacity:.4; pointer-events:none;':''}">
+        ${fieldRowsHTML(q, val.na, val.rows)}
+      </div>
+      ${(q.repeatable && !val.na) ? `<button class="add-row" onclick="addRow('${q.id}')">+ ${q.addLabel||'Agregar otro'}</button>` : ''}
+    </div>`;
+}
+
+function renderDualFieldsQuestion(q){
+  const val = answers[q.id];
+  return q.groups.map(gr=>{
+    const gv = val[gr.key];
+    return `
+    <div class="group-block">
+      <h4>${gr.name}</h4>
+      ${gr.na?`<label class="na-toggle"><input type="checkbox" ${gv.na?'checked':''} onchange="toggleDualNA('${q.id}','${gr.key}', this.checked)"> No aplica</label>`:''}
+      <div class="grid3" style="${gv.na?'opacity:.4; pointer-events:none;':''}">
+        ${gr.fieldsDef.map(f=>`
+          <div>
+            <label class="flabel">${f.label}</label>
+            <input type="text" data-qid="${q.id}" data-group="${gr.key}" data-key="${f.key}" value="${(gv[f.key]||'').replace(/"/g,'&quot;')}" ${gv.na?'disabled':''} placeholder="${f.label}">
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderOptions(q, current, onClickName){
+  return `<div class="options">${q.options.map(o=>{
+    const cls = o==='SI'?'si':(o==='NO'?'no':'na');
+    return `<button type="button" class="opt-btn ${current===o?'selected '+cls:''}" onclick="${onClickName}('${q.id}','${o}')">${o}</button>`;
+  }).join('')}</div>`;
+}
+
+function renderQuestion(q, vis){
+  const total = vis.length;
+  const pos = index+1;
+  let bodyHTML = '';
+
+  if(q.type==='text'){
+    bodyHTML = `<div class="field-row"><input type="${q.inputType||'text'}" id="input-${q.id}" value="${(answers[q.id]||'').replace(/"/g,'&quot;')}" oninput="setText('${q.id}', this.value)" placeholder="Escribe aquí..."></div>`;
+  } else if(q.type==='select'){
+    bodyHTML = `<div class="field-row"><select id="input-${q.id}" onchange="setText('${q.id}', this.value); rerenderAfterMethodChange();">
+      <option value="" ${answers[q.id]?'':'selected'} disabled>Selecciona un método...</option>
+      ${q.options.map(o=>`<option value="${o}" ${answers[q.id]===o?'selected':''}>${o}</option>`).join('')}
+    </select></div>`;
+  } else if(q.type==='radio'){
+    bodyHTML = renderOptions(q, answers[q.id], 'setRadio');
+  } else if(q.type==='radioComment'){
+    bodyHTML = renderOptions(q, answers[q.id].value, 'setRadioComment') +
+      `<div class="field-row" style="margin-top:16px;"><label class="flabel">Comentario (opcional)</label>
+       <textarea oninput="setComment('${q.id}', this.value)" placeholder="Observaciones adicionales...">${answers[q.id].comment||''}</textarea></div>`;
+  } else if(q.type==='fields'){
+    bodyHTML = renderFieldsQuestion(q);
+  } else if(q.type==='dualFields'){
+    bodyHTML = renderDualFieldsQuestion(q);
+  }
+
+  app.innerHTML = `
+    <header class="top">
+      <div class="brand"><span class="dot"></span> Prueba de equipos · Campo geofísico</div>
+      <div class="coord">EST. ${String(pos).padStart(2,'0')} / ${total}</div>
+    </header>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" style="width:${(pos/total)*100}%"></div></div>
+      ${seismicSVG(pos/total)}
+    </div>
+    <main>
+      <div class="card">
+        <div class="kicker"><span class="station">${q.section}</span></div>
+        <h1 class="qtitle">${q.title}</h1>
+        ${q.hint?`<p class="qhint">${q.hint}</p>`:'<div style="height:20px"></div>'}
+        ${bodyHTML}
+        <div class="req-note" id="req-note">Esta pregunta requiere una respuesta para continuar.</div>
+        <nav class="controls">
+          <button class="btn btn-ghost" onclick="goBack()">${index===0?'← Inicio':'← Atrás'}</button>
+          <button class="btn btn-primary" onclick="goNext()">${pos===total?'Ver reporte →':'Siguiente →'}</button>
+        </nav>
+      </div>
+    </main>`;
+}
+
+function seismicSVG(progress){
+  let pts = 'M0,10 ';
+  const segments = 40;
+  for(let i=0;i<=segments;i++){
+    const x = (i/segments)*600;
+    const revealed = i/segments <= progress;
+    const amp = revealed ? (Math.sin(i*1.7)*6 + Math.sin(i*0.6)*3) : 0;
+    pts += `L${x},${10+amp} `;
+  }
+  return `<div class="seismic"><svg viewBox="0 0 600 20" width="100%" height="20" preserveAspectRatio="none">
+    <path d="${pts}" fill="none" stroke="#C1592A" stroke-width="1.4" opacity=".8"/>
+  </svg></div>`;
+}
+
+/* ===================== EVENT HANDLERS ===================== */
+function setText(qid, val){ answers[qid]=val; }
+function setRadio(qid, val){ answers[qid]=val; render(); }
+function setRadioComment(qid, val){ answers[qid].value=val; render(); }
+function setComment(qid, val){ answers[qid].comment=val; }
+
+function toggleNA(qid, checked){ answers[qid].na = checked; render(); }
+function toggleDualNA(qid, gkey, checked){ answers[qid][gkey].na = checked; render(); }
+
+function addRow(qid){
+  const q = QUESTIONS.find(x=>x.id===qid);
+  const row = {}; q.fieldsDef.forEach(f=>row[f.key]='');
+  answers[qid].rows.push(row);
+  render();
+}
+function removeRow(qid, i){
+  answers[qid].rows.splice(i,1);
+  render();
+}
+
+// bind text inputs inside fields/dualFields groups via delegation on input
+document.addEventListener('input', function(e){
+  const t = e.target;
+  if(t.matches('input[data-qid][data-row]')){
+    const {qid,row,key} = t.dataset;
+    answers[qid].rows[row][key] = t.value;
+  } else if(t.matches('input[data-qid][data-group]')){
+    const {qid,group,key} = t.dataset;
+    answers[qid][group][key] = t.value;
+  }
+});
+
+function rerenderAfterMethodChange(){
+  // stays on same question (select), no navigation needed
+}
+
+function currentValid(q){
+  if(!q.required) return true;
+  if(q.type==='text') return !!(answers[q.id] && answers[q.id].trim());
+  if(q.type==='select') return !!answers[q.id];
+  if(q.type==='radio') return !!answers[q.id];
+  if(q.type==='radioComment') return !!answers[q.id].value;
+  return true;
+}
+
+function goNext(){
+  const vis = visibleQuestions();
+  if(index>=0 && index<vis.length){
+    const q = vis[index];
+    if(!currentValid(q)){
+      const note = document.getElementById('req-note');
+      if(note) note.style.display='block';
+      return;
+    }
+  }
+  index++;
+  render();
+}
+function goBack(){
+  if(index<=0){ index=-1; render(); return; }
+  index--;
+  render();
+}
+
+/* ===================== ENVÍO A GOOGLE SHEETS ===================== */
+// El orden de estas llaves debe coincidir EXACTO con el arreglo KEYS
+// del Apps Script (ver guía). timestamp + q1..q32 = 33 columnas.
+function buildSheetPayload(){
+  const data = { timestamp: new Date().toLocaleString('es-PE') };
+  QUESTIONS.forEach(q=>{
+    let val;
+    if(q.condition && !q.condition(answers)){
+      val = '-';
+    } else if(q.type==='text' || q.type==='select' || q.type==='radio'){
+      val = answers[q.id] || '';
+    } else if(q.type==='radioComment'){
+      val = (answers[q.id].value||'') + (answers[q.id].comment ? (' — '+answers[q.id].comment) : '');
+    } else if(q.type==='fields'){
+      val = fmtFields(answers[q.id], q.fieldsDef);
+    } else if(q.type==='dualFields'){
+      val = fmtDualFields(answers[q.id], q.groups).replace(/<br>/g,' / ');
+    }
+    data[q.id] = val;
+  });
+  return data;
+}
+
+let sheetSendState = 'idle'; // idle | sending | sent | disabled
+
+function sendToGoogleSheet(){
+  const statusEl = document.getElementById('sheet-status');
+  if(!SHEET_WEB_APP_URL){
+    sheetSendState = 'disabled';
+    if(statusEl) statusEl.innerHTML = `<span style="color:var(--ink-soft)">⚠ No hay Google Sheet conectada todavía (falta configurar SHEET_WEB_APP_URL).</span>`;
+    return;
+  }
+  sheetSendState = 'sending';
+  if(statusEl) statusEl.innerHTML = `<span style="color:var(--ink-soft)">⏳ Guardando en Google Sheets...</span>`;
+
+  const payload = buildSheetPayload();
+  const form = document.getElementById('sheet_form');
+  form.innerHTML = '';
+  form.action = SHEET_WEB_APP_URL;
+  Object.entries(payload).forEach(([key,val])=>{
+    const input = document.createElement('input');
+    input.type = 'hidden'; input.name = key; input.value = val;
+    form.appendChild(input);
+  });
+
+  const iframe = document.getElementById('sheet_target');
+  iframe.onload = function(){
+    sheetSendState = 'sent';
+    const el = document.getElementById('sheet-status');
+    if(el) el.innerHTML = `<span style="color:var(--geo)">✓ Guardado en Google Sheets (verifica la fila más reciente en tu hoja).</span>`;
+  };
+  form.submit();
+}
+
+/* ===================== REPORT ===================== */
+function fmtFields(val, fieldsDef){
+  if(val.na) return 'N/A';
+  const rows = val.rows.filter(r=>fieldsDef.some(f=>(r[f.key]||'').trim()));
+  if(rows.length===0) return '—';
+  return rows.map(r=>fieldsDef.map(f=>`${f.label}: ${r[f.key]||'—'}`).join(' · ')).join('  |  ');
+}
+function fmtDualFields(val, groups){
+  return groups.map(gr=>{
+    const gv = val[gr.key];
+    const content = gv.na ? 'N/A' : gr.fieldsDef.map(f=>`${f.label}: ${gv[f.key]||'—'}`).join(' · ');
+    return `${gr.name} — ${content}`;
+  }).join('<br>');
+}
+
+function reportRowsForQuestion(q){
+  if(q.type==='text' || q.type==='select'){
+    return [[q.title, answers[q.id] || '—', '']];
+  }
+  if(q.type==='radio'){
+    const v = answers[q.id]||'—';
+    return [[q.title, v, v==='SI'?'si':(v==='NO'?'no':'')]];
+  }
+  if(q.type==='radioComment'){
+    const v = answers[q.id].value||'—';
+    const rows = [[q.title, v, v==='SI'?'si':(v==='NO'?'no':'')]];
+    if(answers[q.id].comment) rows.push(['↳ Comentario', answers[q.id].comment, '']);
+    return rows;
+  }
+  if(q.type==='fields'){
+    return [[q.title, fmtFields(answers[q.id], q.fieldsDef), '']];
+  }
+  if(q.type==='dualFields'){
+    return [[q.title, fmtDualFields(answers[q.id], q.groups), '']];
+  }
+  return [];
+}
+
+function renderReport(vis){
+  const sections = {};
+  vis.forEach(q=>{
+    if(!sections[q.section]) sections[q.section]=[];
+    reportRowsForQuestion(q).forEach(r=>sections[q.section].push(r));
+  });
+
+  const anyNO = vis.some(q=>{
+    if(q.type==='radio') return answers[q.id]==='NO';
+    if(q.type==='radioComment') return answers[q.id].value==='NO';
+    return false;
+  });
+
+  const dateStr = new Date().toLocaleString('es-PE', {dateStyle:'long', timeStyle:'short'});
+
+  const sectionsHTML = Object.entries(sections).map(([sec, rows])=>`
+    <div class="rep-section">
+      <h3>${sec}</h3>
+      ${rows.map(([k,v,cls])=>`<div class="rep-item"><span class="rk">${k}</span><span class="rv ${cls}">${v}</span></div>`).join('')}
+    </div>`).join('');
+
+  app.innerHTML = `
+    <header class="top">
+      <div class="brand"><span class="dot"></span> Prueba de equipos · Campo geofísico</div>
+      <div class="coord">REPORTE FINAL</div>
+    </header>
+    <main>
+      <div class="report" id="report-content">
+        <div class="badge-status ${anyNO?'badge-warn':'badge-ok'}">${anyNO?'REVISAR — hay ítems marcados NO':'TODO CONFORME'}</div>
+        <h2>Reporte de prueba de equipos</h2>
+        <div class="rep-sub">Proyecto: ${answers.q0||'—'} · Generado el ${dateStr} · Método: ${answers.q3||'—'} · Responsable: ${answers.q2||'—'}</div>
+        ${sectionsHTML}
+      </div>
+      <div id="sheet-status" style="margin:18px 0 -8px; font-size:13.5px; font-family:'IBM Plex Mono',monospace;"></div>
+      <div class="rep-actions">
+        <button class="btn btn-primary" onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
+        <button class="btn btn-ghost" onclick="downloadReport()">⬇ Descargar reporte (.txt)</button>
+        <button class="btn btn-ghost" onclick="copyReport()">📋 Copiar reporte</button>
+        <button class="btn btn-ghost" onclick="sendToGoogleSheet()">☁ Reenviar a Google Sheets</button>
+        <button class="btn btn-ghost" onclick="restart()">↺ Nuevo formulario</button>
+      </div>
+    </main>`;
+
+  if(sheetSendState === 'idle'){
+    sendToGoogleSheet();
+  }
+}
+
+function reportAsText(){
+  const vis = visibleQuestions();
+  let out = `REPORTE DE PRUEBA DE EQUIPOS\nProyecto: ${answers.q0||'—'}\nGenerado: ${new Date().toLocaleString('es-PE')}\nMétodo geofísico: ${answers.q3||'—'}\nResponsable: ${answers.q2||'—'}\nFecha del formulario: ${answers.q1||'—'}\n\n`;
+  const sections = {};
+  vis.forEach(q=>{
+    if(!sections[q.section]) sections[q.section]=[];
+    reportRowsForQuestion(q).forEach(r=>sections[q.section].push(r));
+  });
+  Object.entries(sections).forEach(([sec, rows])=>{
+    out += `\n== ${sec.toUpperCase()} ==\n`;
+    rows.forEach(([k,v])=>{ out += `${k}: ${v.replace(/<br>/g,' / ')}\n`; });
+  });
+  return out;
+}
+function downloadReport(){
+  const blob = new Blob([reportAsText()], {type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `reporte_prueba_equipos_${(answers.q1||'sin_fecha')}.txt`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+function copyReport(){
+  navigator.clipboard.writeText(reportAsText()).then(()=>{
+    alert('Reporte copiado al portapapeles.');
+  }).catch(()=>{ alert('No se pudo copiar automáticamente. Usa "Descargar reporte" en su lugar.'); });
+}
+function restart(){
+  answers = {};
+  QUESTIONS.forEach(q=>{
+    if(q.type==='fields') answers[q.id]=emptyFieldsValue(q.fieldsDef);
+    else if(q.type==='dualFields') answers[q.id]=emptyDualValue(q.groups);
+    else if(q.type==='radioComment') answers[q.id]={value:'', comment:''};
+    else answers[q.id]='';
+  });
+  index=-1;
+  sheetSendState = 'idle';
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
